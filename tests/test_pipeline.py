@@ -2,6 +2,7 @@
 from pathlib import Path
 import unittest
 import pandas as pd
+import csv
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "clean" / "tickets_clean.csv"
@@ -38,5 +39,32 @@ class TicketPipelineTests(unittest.TestCase):
         sql_load_control_total = len(self.df)
         self.assertEqual(python_total, sql_load_control_total)
 
+class ReportingResult(unittest.TextTestResult):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.rows = []
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.rows.append({"test_case": test.id(), "status": "PASS", "details": ""})
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        self.rows.append({"test_case": test.id(), "status": "FAIL", "details": self._exc_info_to_string(err, test)})
+
+    def addError(self, test, err):
+        super().addError(test, err)
+        self.rows.append({"test_case": test.id(), "status": "ERROR", "details": self._exc_info_to_string(err, test)})
+
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(TicketPipelineTests)
+    runner = unittest.TextTestRunner(verbosity=2, resultclass=ReportingResult)
+    result = runner.run(suite)
+    report_dir = ROOT / "reports"
+    report_dir.mkdir(exist_ok=True)
+    with (report_dir / "test_results.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["test_case", "status", "details"])
+        writer.writeheader()
+        writer.writerows(result.rows)
+    print(f"Test report saved to {report_dir / 'test_results.csv'}")
+    raise SystemExit(not result.wasSuccessful())
