@@ -1,0 +1,26 @@
+-- Create these measures after loading FactTicket and dimensions.
+Ticket Volume = DISTINCTCOUNT(FactTicket[ticket_id])
+
+Resolved Tickets =
+CALCULATE([Ticket Volume], NOT ISBLANK(FactTicket[resolved_at]))
+
+Average Resolution Hours =
+AVERAGEX(FILTER(FactTicket, NOT ISBLANK(FactTicket[resolution_hours])), FactTicket[resolution_hours])
+
+SLA Breaches =
+CALCULATE([Ticket Volume], FactTicket[sla_breached] = "Y")
+
+SLA Eligible Tickets =
+CALCULATE([Ticket Volume], FactTicket[sla_breached] IN {"Y", "N"})
+
+SLA Breach Percentage =
+DIVIDE([SLA Breaches], [SLA Eligible Tickets], 0)
+
+Reopened Tickets =
+CALCULATE([Ticket Volume], FactTicket[reopen_count] > 0)
+
+Reopen Rate =
+DIVIDE([Reopened Tickets], [Ticket Volume], 0)
+
+Unresolved Tickets =
+CALCULATE([Ticket Volume], ISBLANK(FactTicket[resolved_at]))
